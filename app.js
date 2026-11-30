@@ -3,7 +3,7 @@
   'use strict';
 
   const CHAVE_CFG = 'ligar-servidor:cfg';
-  const VERSAO_APP = 4;
+  const VERSAO_APP = 5;
   const $ = (id) => document.getElementById(id);
 
   const el = {
@@ -12,7 +12,7 @@
     status: $('status'), estado: $('estado'), detalhe: $('detalhe'), btnLigar: $('btn-ligar'),
     iEsp: $('i-esp'), iRssi: $('i-rssi'), iVisto: $('i-visto'), registro: $('registro'),
     btnStatus: $('btn-status'), btnForcar: $('btn-forcar'), btnLink: $('btn-link'),
-    btnTestar: $('btn-testar'), diag: $('diag'), optAnimar: $('opt-animar'), optAnimarLinha: $('opt-animar-linha'),
+    btnTestar: $('btn-testar'), btnForcarDesligar: $('btn-forcar-desligar'), diag: $('diag'), optAnimar: $('opt-animar'), optAnimarLinha: $('opt-animar-linha'),
     btnConfig: $('btn-config'), form: $('form-config'), btnCancelar: $('btn-cancelar'),
     toast: $('toast'),
   };
@@ -117,7 +117,12 @@
     elemento['_t_' + classe] = setTimeout(() => elemento.classList.remove(classe), duracaoMs);
   }
   const vibrar = (padrao) => { try { navigator.vibrate && navigator.vibrate(padrao); } catch (_) { /* nada */ } };
-  function animarDisparo() { animar(el.status, 'disparo', 1700); vibrar(35); }
+  function animarDisparo(cor) {
+    el.status.style.setProperty('--cor-onda', cor || 'var(--primaria)');
+    animar(el.status, 'disparo', 1700);
+    vibrar(35);
+  }
+  function animarApagou() { animar(el.status, 'apagou', 1400); vibrar([80, 60, 40]); }
   function animarFalha() { animar(el.status, 'tremer', 500); vibrar([30, 60, 30]); }
   // ------------------------------------------- teste de animação (demo) ---
   let demo = null;
@@ -151,7 +156,7 @@
     animar(el.status, 'sucesso', 1500);
     vibrar([60, 50, 120]);
   }
-  const RESULTADOS_FALHA = ['recusado', 'erro', 'aguarde', 'ja_ligado', 'desconhecido', 'sem_resposta'];
+  const RESULTADOS_FALHA = ['recusado', 'erro', 'aguarde', 'ja_ligado', 'ja_desligado', 'desconhecido', 'sem_resposta', 'nao_desligou'];
 
   function aoReceber(t, msg) {
     if (t === topico('esp')) {
@@ -160,6 +165,7 @@
       const antes = s.estado && s.estado.servidor;
       try { s.estado = JSON.parse(msg); s.recebidoEm = Date.now(); } catch (_) { /* nada */ }
       if (antes === 'ligando' && s.estado && s.estado.servidor === 'ligado') animarSucesso();
+      if (antes === 'desligando' && s.estado && s.estado.servidor === 'desligado') animarApagou();
     } else if (t === topico('resposta')) {
       let r;
       try { r = JSON.parse(msg); } catch (_) { return; }
@@ -170,9 +176,11 @@
         s.aguardando.delete(r.id);
         mostrar(r.msg || r.resultado);
         if (RESULTADOS_FALHA.includes(r.resultado)) animarFalha();
-      } else if (!r.id && (r.resultado === 'ligou' || r.resultado === 'sem_resposta')) {
+      } else if (!r.id && ['ligou', 'sem_resposta', 'desligou', 'nao_desligou'].includes(r.resultado)) {
         mostrar(r.msg);
-        if (r.resultado === 'ligou') animarSucesso(); else animarFalha();
+        if (r.resultado === 'ligou') animarSucesso();
+        else if (r.resultado === 'desligou') animarApagou();
+        else animarFalha();
       }
       registrar(r.msg || r.resultado);
     }
@@ -192,6 +200,7 @@
     }, 15000);
     s.aguardando.set(id, { acao, timer });
     if (acao === 'ligar' || acao === 'forcar') animarDisparo();
+    if (acao === 'desligar' || acao === 'forcar_desligar') animarDisparo('#dc2626');
     render();
     cliente.publicar(topico('cmd'), JSON.stringify(cmd), { qos: 1, reter: false })
       .catch((erro) => {
@@ -258,7 +267,7 @@
       detalheTxt = s.estado ? 'Última notícia ' + tempoRelativo(idade) : '';
       visual = 'desconhecido';
     } else {
-      estadoTxt = { ligado: 'Ligado', desligado: 'Desligado', ligando: 'Ligando…' }[servidor] || 'Desconhecido';
+      estadoTxt = { ligado: 'Ligado', desligado: 'Desligado', ligando: 'Ligando…', desligando: 'Desligando…' }[servidor] || 'Desconhecido';
       if (s.estado.desde > 1700000000) detalheTxt = 'desde ' + hora(s.estado.desde);
     }
     if (demo) {
@@ -271,22 +280,29 @@
     el.estado.textContent = estadoTxt;
     el.detalhe.textContent = detalheTxt;
 
+    // O botão principal liga quando o servidor está desligado e desliga quando está ligado.
     let btnTxt = 'Ligar servidor', habilitar = false;
+    acaoBotao = 'ligar';
     if (demo) {
-      definirBotao(demo.botao, demo.estado === 'ligando' || demo.botao === 'Enviando…', false);
+      definirBotao(demo.botao, demo.estado === 'ligando' || demo.botao === 'Enviando…', false, false);
     } else if (s.broker !== 'ok') btnTxt = 'Sem conexão com o broker';
     else if (!espOnline) btnTxt = 'ESP32 offline';
     else if (s.estado && s.estado.pino_ok === false) btnTxt = 'Pino do botão não configurado';
     else if (esperando) btnTxt = 'Enviando…';
-    else if (servidor === 'ligado') btnTxt = 'Servidor já está ligado';
     else if (servidor === 'ligando') btnTxt = 'Ligando…';
+    else if (servidor === 'desligando') btnTxt = 'Desligando…';
     else if (espera > 0) btnTxt = 'Aguarde ' + espera + ' s';
+    else if (servidor === 'ligado') { btnTxt = 'Desligar servidor'; habilitar = true; acaoBotao = 'desligar'; }
     else habilitar = true;
-    if (!demo) definirBotao(btnTxt, esperando || servidor === 'ligando', habilitar);
+    if (!demo) {
+      definirBotao(btnTxt, esperando || servidor === 'ligando' || servidor === 'desligando', habilitar,
+        acaoBotao === 'desligar');
+    }
 
     const podeComandar = s.broker === 'ok' && espOnline && !esperando;
     el.btnStatus.disabled = !podeComandar;
     el.btnForcar.disabled = !podeComandar || espera > 0;
+    el.btnForcarDesligar.disabled = !podeComandar;
 
     el.iEsp.textContent = s.esp === null ? '—' : (espOnline ? 'online' : 'offline') +
       (s.estado && s.estado.fw ? ' · v' + s.estado.fw : '');
@@ -322,7 +338,9 @@
   // Só mexe no botão quando o texto muda: assim a rodinha não "pula" a cada segundo.
   let botaoAtual = '';
   let botaoHabilitado = false;
-  function definirBotao(texto, girando, habilitar) {
+  let acaoBotao = 'ligar';
+  function definirBotao(texto, girando, habilitar, perigo) {
+    el.btnLigar.classList.toggle('desligar', !!perigo);
     const chave = texto + '|' + girando;
     if (chave !== botaoAtual) {
       botaoAtual = chave;
@@ -358,11 +376,15 @@
     setTimeout(() => onda.remove(), 700);
   });
   el.btnLigar.addEventListener('click', () => {
-    if (botaoHabilitado) { enviar('ligar'); return; }
+    if (botaoHabilitado) {
+      if (acaoBotao !== 'desligar') { enviar('ligar'); return; }
+      const ok = confirm('Desligar o servidor agora?\n\nÉ um desligamento normal: o sistema fecha os programas e desliga sozinho.');
+      if (ok) enviar('desligar');
+      return;
+    }
     // Botão travado: treme e diz o motivo (o próprio texto do botão).
     animarFalha();
-    const motivo = el.btnLigar.textContent.trim();
-    mostrar(motivo === 'Servidor já está ligado' ? 'O servidor já está ligado: não precisa apertar.' : motivo);
+    mostrar(el.btnLigar.textContent.trim());
   });
   el.btnStatus.addEventListener('click', () => enviar('status'));
   el.btnTestar.addEventListener('click', testarAnimacao);
@@ -371,6 +393,11 @@
     aplicarPreferenciaAnimacao();
   });
   if (movimentoReduzido.addEventListener) movimentoReduzido.addEventListener('change', aplicarPreferenciaAnimacao);
+  el.btnForcarDesligar.addEventListener('click', () => {
+    const ok = confirm('FORÇAR DESLIGAMENTO?\n\nO ESP32 vai segurar o botão power por 6 segundos: a placa-mãe CORTA A ENERGIA na hora, '
+      + 'sem fechar os programas (como tirar da tomada). Pode corromper dados.\n\nUse só se o "Desligar servidor" não funcionar.');
+    if (ok) enviar('forcar_desligar');
+  });
   el.btnForcar.addEventListener('click', () => {
     const ligado = s.estado && s.estado.servidor === 'ligado';
     const aviso = ligado
