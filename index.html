@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Ligar Servidor</title>
+  <meta name="theme-color" content="#0b1220" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f4f6fa" media="(prefers-color-scheme: light)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Servidor">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icones/icone.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
+  <style>
+    :root {
+      --fundo: #f4f6fa; --cartao: #ffffff; --texto: #0f172a; --suave: #5b667a;
+      --borda: #e3e7ee; --verde: #16a34a; --verde-fundo: #dcfce7; --ambar: #d97706;
+      --ambar-fundo: #fef3c7; --cinza: #94a3b8; --cinza-fundo: #eef1f5; --vermelho: #dc2626;
+      --vermelho-fundo: #fee2e2; --primaria: #2563eb; --primaria-texto: #ffffff;
+      --sombra: 0 1px 2px rgba(15, 23, 42, .06), 0 4px 16px rgba(15, 23, 42, .06);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fundo: #0b1220; --cartao: #121a2b; --texto: #e6ebf4; --suave: #93a0b8;
+        --borda: #223049; --verde: #22c55e; --verde-fundo: #0f2e1d; --ambar: #f59e0b;
+        --ambar-fundo: #33240a; --cinza: #64748b; --cinza-fundo: #1a2438; --vermelho: #f87171;
+        --vermelho-fundo: #3a1414; --primaria: #3b82f6; --sombra: none;
+      }
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: var(--fundo); color: var(--texto); }
+    body {
+      font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      padding: max(16px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+      -webkit-tap-highlight-color: transparent;
+    }
+    main { max-width: 440px; margin: 0 auto; display: grid; gap: 14px; }
+    header { display: flex; align-items: center; justify-content: space-between; padding: 4px 2px; }
+    h1 { font-size: 20px; margin: 0; letter-spacing: -.01em; }
+    .chip { font-size: 13px; color: var(--suave); display: inline-flex; align-items: center; gap: 6px; }
+    .chip::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--cinza); }
+    .chip[data-s="ok"]::before { background: var(--verde); }
+    .chip[data-s="erro"]::before { background: var(--vermelho); }
+    .chip[data-s="conectando"]::before { background: var(--ambar); }
+
+    .cartao { background: var(--cartao); border: 1px solid var(--borda); border-radius: 18px; box-shadow: var(--sombra); }
+    .status { padding: 26px 20px 20px; text-align: center; display: grid; gap: 14px; justify-items: center; }
+    .anel {
+      width: 112px; height: 112px; border-radius: 50%; display: grid; place-items: center;
+      background: var(--cinza-fundo); color: var(--cinza); transition: background .3s, color .3s;
+    }
+    .anel svg { width: 52px; height: 52px; }
+    .status[data-s="ligado"] .anel { background: var(--verde-fundo); color: var(--verde); }
+    .status[data-s="ligando"] .anel { background: var(--ambar-fundo); color: var(--ambar); animation: pulso 1.4s ease-in-out infinite; }
+    @keyframes pulso { 50% { transform: scale(.94); opacity: .75; } }
+    @media (prefers-reduced-motion: reduce) { .status[data-s="ligando"] .anel { animation: none; } }
+    .estado { font-size: 26px; font-weight: 650; margin: 0; letter-spacing: -.01em; }
+    .detalhe { margin: -8px 0 0; color: var(--suave); font-size: 14px; min-height: 20px; }
+
+    button {
+      font: inherit; border: 0; border-radius: 14px; cursor: pointer; width: 100%;
+      padding: 15px 18px; font-weight: 600; touch-action: manipulation;
+    }
+    button:disabled { cursor: default; }
+    .principal { background: var(--primaria); color: var(--primaria-texto); font-size: 17px; }
+    .principal:disabled { background: var(--cinza-fundo); color: var(--suave); }
+    .principal:not(:disabled):active { transform: scale(.985); }
+    .secundario { background: var(--cinza-fundo); color: var(--texto); }
+    .perigo { background: var(--vermelho-fundo); color: var(--vermelho); }
+
+    .linhas { padding: 4px 16px; }
+    .linha { display: flex; justify-content: space-between; gap: 12px; padding: 11px 0; font-size: 15px; }
+    .linha + .linha { border-top: 1px solid var(--borda); }
+    .linha span:first-child { color: var(--suave); }
+    .linha span:last-child { text-align: right; }
+
+    details { padding: 0 16px; }
+    summary { padding: 14px 0; cursor: pointer; font-weight: 600; list-style: none; display: flex; justify-content: space-between; }
+    summary::-webkit-details-marker { display: none; }
+    summary::after { content: "›"; color: var(--suave); transform: rotate(90deg); transition: transform .2s; }
+    details[open] summary::after { transform: rotate(-90deg); }
+    .grupo { display: grid; gap: 10px; padding-bottom: 16px; }
+    .aviso { font-size: 13px; color: var(--suave); margin: 0; }
+
+    form { display: grid; gap: 12px; padding: 18px 16px; }
+    form h2 { margin: 0; font-size: 18px; }
+    label { display: grid; gap: 5px; font-size: 14px; color: var(--suave); }
+    input {
+      font: inherit; color: var(--texto); background: var(--fundo); border: 1px solid var(--borda);
+      border-radius: 11px; padding: 11px 12px; width: 100%;
+    }
+    input:focus { outline: 2px solid var(--primaria); outline-offset: 1px; }
+
+    .registro { list-style: none; margin: 0; padding: 0 16px 10px; font-size: 14px; }
+    .registro li { padding: 8px 0; display: flex; gap: 10px; }
+    .registro li + li { border-top: 1px solid var(--borda); }
+    .registro time { color: var(--suave); font-variant-numeric: tabular-nums; flex: none; }
+
+    .toast {
+      position: fixed; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); transform: translateX(-50%) translateY(20px);
+      background: var(--texto); color: var(--fundo); padding: 12px 16px; border-radius: 12px; font-size: 15px;
+      max-width: calc(100vw - 32px); opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s;
+    }
+    .toast.ver { opacity: 1; transform: translateX(-50%) translateY(0); }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Servidor</h1>
+      <span class="chip" id="chip-broker" data-s="">desconectado</span>
+    </header>
+
+    <!-- Tela principal -->
+    <section id="tela-principal" hidden>
+      <div class="cartao status" id="status" data-s="desconhecido">
+        <div class="anel" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <path d="M12 3v8"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/>
+          </svg>
+        </div>
+        <p class="estado" id="estado">Aguardando…</p>
+        <p class="detalhe" id="detalhe"></p>
+        <button class="principal" id="btn-ligar" disabled>Ligar servidor</button>
+      </div>
+    </section>
+
+    <section class="cartao linhas" id="info" hidden>
+      <div class="linha"><span>ESP32</span><span id="i-esp">—</span></div>
+      <div class="linha"><span>Sinal Wi-Fi</span><span id="i-rssi">—</span></div>
+      <div class="linha"><span>Última notícia</span><span id="i-visto">—</span></div>
+    </section>
+
+    <details class="cartao" id="avancado" hidden>
+      <summary>Avançado</summary>
+      <div class="grupo">
+        <button class="secundario" id="btn-status">Atualizar status agora</button>
+        <button class="perigo" id="btn-forcar">Apertar o botão power mesmo assim</button>
+        <p class="aviso">Use só se o app errar o estado. Se o servidor estiver ligado, um toque no botão faz ele <strong>desligar</strong>.</p>
+        <button class="secundario" id="btn-link">Copiar link de configuração</button>
+        <button class="secundario" id="btn-config">Alterar configuração</button>
+      </div>
+    </details>
+
+    <section class="cartao" id="atividade" hidden>
+      <details open>
+        <summary>Atividade</summary>
+        <ul class="registro" id="registro"></ul>
+      </details>
+    </section>
+
+    <!-- Configuração -->
+    <section class="cartao" id="tela-config" hidden>
+      <form id="form-config" autocomplete="off">
+        <h2>Configurar</h2>
+        <p class="aviso">Os dados ficam salvos só neste aparelho.</p>
+        <label>Endereço WebSocket do broker
+          <input name="url" type="url" required placeholder="wss://xxxx.ala.us-east-1.emqxsl.com:8084/mqtt" inputmode="url">
+        </label>
+        <label>Usuário
+          <input name="usuario" required autocapitalize="off" spellcheck="false">
+        </label>
+        <label>Senha
+          <input name="senha" type="password" required>
+        </label>
+        <label>Prefixo dos tópicos (igual ao do ESP32)
+          <input name="prefixo" required value="ubunto-server" autocapitalize="off" spellcheck="false">
+        </label>
+        <button class="principal" type="submit">Salvar e conectar</button>
+        <button class="secundario" type="button" id="btn-cancelar" hidden>Cancelar</button>
+      </form>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="mqtt-mini.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
