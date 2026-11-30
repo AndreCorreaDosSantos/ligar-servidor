@@ -3,7 +3,8 @@
   'use strict';
 
   const CHAVE_CFG = 'ligar-servidor:cfg';
-  const VERSAO_APP = 6;
+  const VERSAO_APP = 7;
+  const NOMES_ESTADO = { ligado: 'Servidor ligado', desligado: 'Servidor desligado', ligando: 'Ligando…', desligando: 'Desligando…' };
   const $ = (id) => document.getElementById(id);
 
   const el = {
@@ -117,30 +118,28 @@
     elemento['_t_' + classe] = setTimeout(() => elemento.classList.remove(classe), duracaoMs);
   }
   const vibrar = (padrao) => { try { navigator.vibrate && navigator.vibrate(padrao); } catch (_) { /* nada */ } };
-  function animarDisparo(cor) {
-    el.status.style.setProperty('--cor-onda', cor || 'var(--primaria)');
-    animar(el.status, 'disparo', 1700);
+  // As animações acontecem no botão redondo que foi tocado.
+  function animarDisparo(qual) {
+    animar(qual === 'desligar' ? el.btnDesligar : el.btnLigar, 'disparo', 1700);
     vibrar(35);
   }
-  function animarApagou() { animar(el.status, 'apagou', 1400); vibrar([80, 60, 40]); }
+  function animarApagou() { animar(el.btnDesligar, 'apagou', 1400); vibrar([80, 60, 40]); }
   function animarFalha() { animar(el.status, 'tremer', 500); vibrar([30, 60, 30]); }
-  // Tocou em "ligar" com o servidor já ligado: ondas verdes, coração batendo e o botão sacode.
-  function animarJaLigado() {
-    animar(el.status, 'jaligado', 1600);
-    animar(el.btnLigar, 'cutucar', 500);
-    vibrar([25, 50, 25]);
-  }
+  // Tocou em "ligar" com o servidor já ligado: ondas verdes, coração batendo e brilho.
+  function animarJaLigado() { animar(el.btnLigar, 'jaligado', 1600); vibrar([25, 50, 25]); }
+  // Tocou em "desligar" com o servidor já desligado: o botão vermelho sacode.
+  function animarJaDesligado() { animar(el.btnDesligar, 'cutucar', 500); vibrar([25, 50, 25]); }
   // ------------------------------------------- teste de animação (demo) ---
   let demo = null;
   function testarAnimacao() {
     if (demo) return;
     window.scrollTo({ top: 0, behavior: 'smooth' });
-    const passo = (estado, botao) => { demo = { estado, botao }; render(); };
-    passo('desligado', 'Ligar servidor');
-    setTimeout(() => { passo('desligado', 'Enviando…'); animarDisparo(); }, 500);
-    setTimeout(() => passo('ligando', 'Ligando…'), 1700);
-    setTimeout(() => { passo('ligado', 'Servidor já está ligado'); ultimaComemoracao = 0; animarSucesso(); }, 5200);
-    setTimeout(() => { demo = null; botaoAtual = ''; render(); }, 7600);
+    const passo = (estado, enviando) => { demo = { estado, enviando }; render(); };
+    passo('desligado', false);
+    setTimeout(() => { passo('desligado', true); animarDisparo('ligar'); }, 500);
+    setTimeout(() => passo('ligando', false), 1700);
+    setTimeout(() => { passo('ligado', false); ultimaComemoracao = 0; animarSucesso(); }, 5200);
+    setTimeout(() => { demo = null; render(); }, 7600);
   }
 
   // Diagnóstico + opção de animar mesmo com "reduzir animações" do celular.
@@ -159,7 +158,7 @@
   function animarSucesso() {
     if (Date.now() - ultimaComemoracao < 5000) return;   // estado + resposta chegam juntos
     ultimaComemoracao = Date.now();
-    animar(el.status, 'sucesso', 1500);
+    animar(el.btnLigar, 'sucesso', 1500);
     vibrar([60, 50, 120]);
   }
   const RESULTADOS_FALHA = ['recusado', 'erro', 'aguarde', 'ja_ligado', 'ja_desligado', 'desconhecido', 'sem_resposta', 'nao_desligou'];
@@ -205,8 +204,8 @@
       render();
     }, 15000);
     s.aguardando.set(id, { acao, timer });
-    if (acao === 'ligar' || acao === 'forcar') animarDisparo();
-    if (acao === 'desligar' || acao === 'forcar_desligar') animarDisparo('#dc2626');
+    if (acao === 'ligar' || acao === 'forcar') animarDisparo('ligar');
+    if (acao === 'desligar' || acao === 'forcar_desligar') animarDisparo('desligar');
     render();
     cliente.publicar(topico('cmd'), JSON.stringify(cmd), { qos: 1, reter: false })
       .catch((erro) => {
@@ -273,40 +272,38 @@
       detalheTxt = s.estado ? 'Última notícia ' + tempoRelativo(idade) : '';
       visual = 'desconhecido';
     } else {
-      estadoTxt = { ligado: 'Ligado', desligado: 'Desligado', ligando: 'Ligando…', desligando: 'Desligando…' }[servidor] || 'Desconhecido';
+      estadoTxt = NOMES_ESTADO[servidor] || 'Verificando…';
       if (s.estado.desde > 1700000000) detalheTxt = 'desde ' + hora(s.estado.desde);
     }
     if (demo) {
       // "Testar animação": só desenha, não manda nada para o ESP32.
       visual = demo.estado;
-      estadoTxt = { desligado: 'Desligado', ligando: 'Ligando…', ligado: 'Ligado' }[demo.estado];
+      estadoTxt = NOMES_ESTADO[demo.estado];
       detalheTxt = 'Teste de animação: nenhum comando foi enviado';
     }
     el.status.dataset.s = visual;
     el.estado.textContent = estadoTxt;
     el.detalhe.textContent = detalheTxt;
 
-    // Botão principal: sempre o de LIGAR. Com o servidor ligado ele fica verde
-    // ("já está ligado") e o toque só anima. Desligar é um botão separado.
-    let btnTxt = 'Ligar servidor', habilitar = false, classe = '';
-    if (demo) {
-      definirBotao(demo.botao, demo.estado === 'ligando' || demo.botao === 'Enviando…', false,
-        demo.estado === 'ligado' ? 'ja-ligado' : '');
-    } else if (s.broker !== 'ok') btnTxt = 'Sem conexão com o broker';
-    else if (!espOnline) btnTxt = 'ESP32 offline';
-    else if (s.estado && s.estado.pino_ok === false) btnTxt = 'Pino do botão não configurado';
-    else if (esperando) btnTxt = 'Enviando…';
-    else if (servidor === 'ligando') btnTxt = 'Ligando…';
-    else if (servidor === 'desligando') btnTxt = 'Desligando…';
-    else if (servidor === 'ligado') { btnTxt = 'Servidor já está ligado'; classe = 'ja-ligado'; }
-    else if (espera > 0) btnTxt = 'Aguarde ' + espera + ' s';
-    else habilitar = true;
-    if (!demo) definirBotao(btnTxt, esperando || servidor === 'ligando' || servidor === 'desligando', habilitar, classe);
-
-    const mostraDesligar = !demo && s.broker === 'ok' && espOnline && servidor === 'ligado';
-    el.btnDesligar.hidden = !mostraDesligar;
-    el.btnDesligar.disabled = esperando || espera > 0;
-    el.btnDesligar.textContent = espera > 0 ? 'Desligar servidor (aguarde ' + espera + ' s)' : 'Desligar servidor';
+    // Dois botões redondos. Cada um sabe se pode agir agora; se não, guarda o motivo
+    // (mostrado com uma animação quando o botão é tocado).
+    motivoLigar = ''; motivoDesligar = '';
+    if (demo) motivoLigar = motivoDesligar = 'Teste de animação em andamento';
+    else if (s.broker !== 'ok') motivoLigar = motivoDesligar = 'Sem conexão com o broker';
+    else if (!espOnline) motivoLigar = motivoDesligar = 'O ESP32 está offline';
+    else if (s.estado && s.estado.pino_ok === false) motivoLigar = motivoDesligar = 'Pino do botão não configurado no ESP32';
+    else if (esperando) motivoLigar = motivoDesligar = 'Enviando o comando…';
+    else if (servidor === 'ligando') motivoLigar = motivoDesligar = 'O servidor está ligando…';
+    else if (servidor === 'desligando') motivoLigar = motivoDesligar = 'O servidor está desligando…';
+    else {
+      const aguarde = espera > 0 ? 'Aguarde ' + espera + ' s para apertar de novo' : '';
+      motivoLigar = servidor === 'ligado' ? 'ja-ligado' : aguarde;
+      motivoDesligar = servidor === 'desligado' ? 'ja-desligado' : aguarde;
+    }
+    el.btnLigar.setAttribute('aria-disabled', motivoLigar ? 'true' : 'false');
+    el.btnDesligar.setAttribute('aria-disabled', motivoDesligar ? 'true' : 'false');
+    el.status.classList.toggle('enviando', esperando || !!(demo && demo.enviando));
+    el.status.classList.toggle('indisponivel', !demo && (s.broker !== 'ok' || !espOnline || (s.estado && s.estado.pino_ok === false)));
 
     const podeComandar = s.broker === 'ok' && espOnline && !esperando;
     el.btnStatus.disabled = !podeComandar;
@@ -344,59 +341,24 @@
   }
 
   // ------------------------------------------------------------ eventos ---
-  // Só mexe no botão quando o texto muda: assim a rodinha não "pula" a cada segundo.
-  let botaoAtual = '';
-  let botaoHabilitado = false;
-  function definirBotao(texto, girando, habilitar, classe) {
-    el.btnLigar.classList.toggle('ja-ligado', classe === 'ja-ligado');
-    const chave = texto + '|' + girando;
-    if (chave !== botaoAtual) {
-      botaoAtual = chave;
-      el.btnLigar.querySelectorAll('.giro, .rotulo').forEach((n) => n.remove());
-      if (girando) {
-        const g = document.createElement('span');
-        g.className = 'giro';
-        g.setAttribute('aria-hidden', 'true');
-        el.btnLigar.append(g);
-      }
-      const rotulo = document.createElement('span');
-      rotulo.className = 'rotulo';
-      rotulo.textContent = texto;
-      el.btnLigar.append(rotulo);
-    }
-    // Não usa "disabled": botão desabilitado não recebe toque, e aí não dá
-    // para explicar por que ele está travado. Usa aria-disabled no lugar.
-    botaoHabilitado = habilitar;
-    el.btnLigar.setAttribute('aria-disabled', habilitar ? 'false' : 'true');
-  }
-
-  // Onda de toque saindo do ponto onde o dedo encostou.
-  el.btnLigar.addEventListener('pointerdown', (ev) => {
-    if (!botaoHabilitado && !el.btnLigar.classList.contains('ja-ligado')) return;
-    const caixa = el.btnLigar.getBoundingClientRect();
-    const tamanho = Math.max(caixa.width, caixa.height);
-    const onda = document.createElement('span');
-    onda.className = 'ripple';
-    onda.style.width = onda.style.height = tamanho + 'px';
-    onda.style.left = (ev.clientX - caixa.left - tamanho / 2) + 'px';
-    onda.style.top = (ev.clientY - caixa.top - tamanho / 2) + 'px';
-    el.btnLigar.append(onda);
-    setTimeout(() => onda.remove(), 700);
-  });
+  // Os botões não usam "disabled": botão desabilitado não recebe toque, e aí não
+  // dá para animar nem explicar por que ele não age. Usam aria-disabled + motivo.
+  let motivoLigar = '', motivoDesligar = '';
   el.btnLigar.addEventListener('click', () => {
-    if (botaoHabilitado) { enviar('ligar'); return; }
-    if (el.btnLigar.classList.contains('ja-ligado')) {
-      animarJaLigado();
-      mostrar('O servidor já está ligado ✓');
-      return;
-    }
-    // Botão travado por outro motivo: treme e diz qual (o próprio texto do botão).
+    if (!motivoLigar) { enviar('ligar'); return; }
+    if (motivoLigar === 'ja-ligado') { animarJaLigado(); mostrar('O servidor já está ligado ✓'); return; }
     animarFalha();
-    mostrar(el.btnLigar.textContent.trim());
+    mostrar(motivoLigar);
   });
   el.btnDesligar.addEventListener('click', () => {
-    const ok = confirm('Desligar o servidor agora?\n\nÉ um desligamento normal: o sistema fecha os programas e desliga sozinho.');
-    if (ok) enviar('desligar');
+    if (!motivoDesligar) {
+      const ok = confirm('Desligar o servidor agora?\n\nÉ um desligamento normal: o sistema fecha os programas e desliga sozinho.');
+      if (ok) enviar('desligar');
+      return;
+    }
+    if (motivoDesligar === 'ja-desligado') { animarJaDesligado(); mostrar('O servidor já está desligado'); return; }
+    animarFalha();
+    mostrar(motivoDesligar);
   });
   el.btnStatus.addEventListener('click', () => enviar('status'));
   el.btnTestar.addEventListener('click', testarAnimacao);

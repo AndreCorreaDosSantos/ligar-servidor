@@ -17,7 +17,7 @@
       --fundo: #f4f6fa; --cartao: #ffffff; --texto: #0f172a; --suave: #5b667a;
       --borda: #e3e7ee; --verde: #16a34a; --verde-fundo: #dcfce7; --ambar: #d97706;
       --ambar-fundo: #fef3c7; --cinza: #94a3b8; --cinza-fundo: #eef1f5; --vermelho: #dc2626;
-      --vermelho-fundo: #fee2e2; --primaria: #2563eb; --primaria-texto: #ffffff;
+      --vermelho-fundo: #fee2e2; --primaria: #2563eb; --primaria-texto: #ffffff; --azul-fundo: #dbeafe;
       --sombra: 0 1px 2px rgba(15, 23, 42, .06), 0 4px 16px rgba(15, 23, 42, .06);
     }
     @media (prefers-color-scheme: dark) {
@@ -25,7 +25,7 @@
         --fundo: #0b1220; --cartao: #121a2b; --texto: #e6ebf4; --suave: #93a0b8;
         --borda: #223049; --verde: #22c55e; --verde-fundo: #0f2e1d; --ambar: #f59e0b;
         --ambar-fundo: #33240a; --cinza: #64748b; --cinza-fundo: #1a2438; --vermelho: #f87171;
-        --vermelho-fundo: #3a1414; --primaria: #3b82f6; --sombra: none;
+        --vermelho-fundo: #3a1414; --primaria: #3b82f6; --sombra: none; --azul-fundo: #172554;
       }
     }
     * { box-sizing: border-box; }
@@ -45,113 +45,110 @@
     .chip[data-s="conectando"]::before { background: var(--ambar); }
 
     .cartao { background: var(--cartao); border: 1px solid var(--borda); border-radius: 18px; box-shadow: var(--sombra); }
-    .status { padding: 26px 20px 20px; text-align: center; display: grid; gap: 14px; justify-items: center; }
-    .anel {
-      width: 112px; height: 112px; border-radius: 50%; display: grid; place-items: center;
-      background: var(--cinza-fundo); color: var(--cinza); transition: background .3s, color .3s;
-      position: relative;
-    }
-    .anel svg { width: 52px; height: 52px; position: relative; z-index: 1; }
-    .status[data-s="ligado"] .anel { background: var(--verde-fundo); color: var(--verde); }
-    .status[data-s="ligando"] .anel { background: var(--ambar-fundo); color: var(--ambar); }
+    .status { padding: 24px 18px 20px; text-align: center; display: grid; gap: 16px; justify-items: center; }
+    .botoes { display: flex; gap: 34px; align-items: center; justify-content: center; padding: 12px 0 2px; }
+    .acao { display: grid; gap: 10px; justify-items: center; }
+    .legenda { font-size: 14px; font-weight: 600; color: var(--suave); }
 
-    /* Ondas que saem do anel quando o botão é tocado */
+    /* Botões redondos: ligar (grande, à esquerda) e desligar (vermelho, à direita) */
+    .anel {
+      width: 124px; height: 124px; padding: 0; border-radius: 50%; display: grid; place-items: center;
+      position: relative; cursor: pointer; background: var(--azul-fundo); color: var(--primaria);
+      transition: background .3s, color .3s, opacity .3s, transform .12s;
+    }
+    .anel svg { width: 56px; height: 56px; position: relative; z-index: 1; }
+    .anel-desligar { width: 96px; height: 96px; background: var(--vermelho-fundo); color: var(--vermelho); }
+    .anel-desligar svg { width: 42px; height: 42px; }
+    .anel:active { transform: scale(.93); }
+    .anel:focus-visible { outline: 3px solid var(--primaria); outline-offset: 4px; }
+    /* Cinza só quando não dá para usar (sem broker / ESP32 offline); desligar fica
+       apagadinho com o servidor desligado. */
+    .status.indisponivel .anel-ligar { background: var(--cinza-fundo); color: var(--cinza); }
+    .status.indisponivel .anel-desligar, .status[data-s="desligado"] .anel-desligar { opacity: .4; }
+    .status[data-s="ligado"] .anel-ligar { background: var(--verde-fundo); color: var(--verde); }
+    .status[data-s="ligando"] .anel-ligar { background: var(--ambar-fundo); color: var(--ambar); }
+    .status[data-s="desligando"] .anel-desligar { opacity: 1; }
+
+    /* Ondas que saem do botão tocado (na cor do próprio botão) */
     .onda {
-      position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--cor-onda, var(--primaria));
+      position: absolute; inset: 0; border-radius: 50%; border: 2px solid currentColor;
       opacity: 0; pointer-events: none;
     }
-    .disparo .onda, .jaligado .onda { animation: onda 1.2s cubic-bezier(.2, .6, .3, 1) forwards; }
-    .disparo .onda:nth-child(2), .jaligado .onda:nth-child(2) { animation-delay: .18s; }
-    .disparo .onda:nth-child(3), .jaligado .onda:nth-child(3) { animation-delay: .36s; }
+    .anel.disparo .onda, .anel.jaligado .onda { animation: onda 1.2s cubic-bezier(.2, .6, .3, 1) forwards; }
+    .anel.disparo .onda:nth-child(2), .anel.jaligado .onda:nth-child(2) { animation-delay: .18s; }
+    .anel.disparo .onda:nth-child(3), .anel.jaligado .onda:nth-child(3) { animation-delay: .36s; }
+    @keyframes onda { 0% { transform: scale(1); opacity: .75; } 100% { transform: scale(2.1); opacity: 0; } }
+    /* O ícone "afunda" como se fosse apertado */
+    .anel.disparo svg { animation: aperto .5s cubic-bezier(.3, 1.7, .5, 1); }
+    @keyframes aperto { 0% { transform: scale(1); } 30% { transform: scale(.72); } 100% { transform: scale(1); } }
     /* "Já está ligado": ondas verdes, ícone batendo como coração e brilho verde */
-    .jaligado .onda { border-color: var(--verde); }
-    .jaligado .anel { animation: brilho 1.4s ease-out; }
-    .jaligado .anel svg { animation: batida .9s ease-in-out; }
+    .anel.jaligado { animation: brilho 1.4s ease-out; }
+    .anel.jaligado svg { animation: batida .9s ease-in-out; }
     @keyframes batida {
       0% { transform: scale(1); } 18% { transform: scale(1.28); } 36% { transform: scale(.94); }
       54% { transform: scale(1.14); } 100% { transform: scale(1); }
     }
-    @keyframes onda { 0% { transform: scale(1); opacity: .75; } 100% { transform: scale(2.1); opacity: 0; } }
-    /* O ícone "afunda" como se fosse apertado */
-    .disparo .anel svg { animation: aperto .5s cubic-bezier(.3, 1.7, .5, 1); }
-    @keyframes aperto { 0% { transform: scale(1); } 30% { transform: scale(.72); } 100% { transform: scale(1); } }
 
-    /* Arco girando em volta enquanto o servidor liga */
+    /* Arco girando em volta enquanto liga (laranja) ou desliga (vermelho, ao contrário) */
     .orbita {
       position: absolute; inset: -7px; border-radius: 50%; border: 3px solid transparent;
-      border-top-color: var(--ambar); border-right-color: var(--ambar); opacity: 0; transition: opacity .3s;
+      border-top-color: currentColor; border-right-color: currentColor; opacity: 0; transition: opacity .3s;
     }
-    .status[data-s="ligando"] .orbita { opacity: 1; animation: giro 1.1s linear infinite; }
-    .status[data-s="ligando"] .anel svg { animation: respira 1.6s ease-in-out infinite; }
+    .status[data-s="ligando"] .anel-ligar .orbita { opacity: 1; animation: giro 1.1s linear infinite; }
+    .status[data-s="desligando"] .anel-desligar .orbita { opacity: 1; animation: giro 1.1s linear infinite reverse; }
+    .status[data-s="ligando"] .anel-ligar svg,
+    .status[data-s="desligando"] .anel-desligar svg { animation: respira 1.6s ease-in-out infinite; }
     @keyframes respira { 50% { opacity: .45; transform: scale(.92); } }
     @keyframes giro { to { transform: rotate(360deg); } }
 
-    /* Desligando: anel vermelho com o arco girando ao contrário */
-    .status[data-s="desligando"] .anel { background: var(--vermelho-fundo); color: var(--vermelho); }
-    .status[data-s="desligando"] .orbita {
-      opacity: 1; border-top-color: var(--vermelho); border-right-color: var(--vermelho);
-      animation: giro 1.1s linear infinite reverse;
-    }
-    .status[data-s="desligando"] .anel svg { animation: respira 1.6s ease-in-out infinite; }
-    /* Desligou: o ícone "apaga" e uma onda vermelha some */
-    .apagou .anel { animation: apagar 1.3s ease-out; }
-    .apagou .anel svg { animation: sumir 1.3s ease-out; }
-    @keyframes apagar { 0% { box-shadow: 0 0 0 0 rgba(220, 38, 38, .5); } 100% { box-shadow: 0 0 0 32px rgba(220, 38, 38, 0); } }
-    @keyframes sumir { 30% { opacity: .15; transform: scale(.8); } 100% { opacity: 1; transform: scale(1); } }
-
-    /* Brilho verde quando o servidor aparece na rede */
-    .sucesso .anel { animation: brilho 1.4s ease-out; }
-    .sucesso .anel svg { animation: aperto .6s cubic-bezier(.3, 1.7, .5, 1) reverse; }
+    /* Ligou: brilho verde. Desligou: o ícone "apaga" com uma onda vermelha */
+    .anel.sucesso { animation: brilho 1.4s ease-out; }
+    .anel.sucesso svg { animation: aperto .6s cubic-bezier(.3, 1.7, .5, 1) reverse; }
     @keyframes brilho {
       0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, .6); transform: scale(1); }
       25% { transform: scale(1.08); }
       100% { box-shadow: 0 0 0 34px rgba(34, 197, 94, 0); transform: scale(1); }
     }
+    .anel.apagou { animation: apagar 1.3s ease-out; }
+    .anel.apagou svg { animation: sumir 1.3s ease-out; }
+    @keyframes apagar { 0% { box-shadow: 0 0 0 0 rgba(220, 38, 38, .5); } 100% { box-shadow: 0 0 0 32px rgba(220, 38, 38, 0); } }
+    @keyframes sumir { 30% { opacity: .15; transform: scale(.8); } 100% { opacity: 1; transform: scale(1); } }
 
-    /* Tremidinha quando o comando é recusado ou não tem resposta */
-    .tremer { animation: tremer .45s ease-in-out; }
-    #btn-ligar.cutucar { animation: tremer .45s ease-in-out; }
+    /* Tremidinha: cartão (comando recusado) ou só o botão (já está desligado) */
+    .tremer, .anel.cutucar { animation: tremer .45s ease-in-out; }
     @keyframes tremer { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+
+    /* Status: uma "pílula" colorida, só informativa */
+    .pilula {
+      display: inline-flex; align-items: center; gap: 9px; padding: 10px 20px; border-radius: 999px;
+      font-size: 18px; font-weight: 650; background: var(--cinza-fundo); color: var(--suave);
+      transition: background .3s, color .3s;
+    }
+    .pilula::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: currentColor; flex: none; }
+    .pilula .giro { display: none; }
+    .status[data-s="ligado"] .pilula { background: var(--verde-fundo); color: var(--verde); }
+    .status[data-s="desligado"] .pilula { background: var(--vermelho-fundo); color: var(--vermelho); }
+    .status:is([data-s="ligando"], [data-s="desligando"]) .pilula { background: var(--ambar-fundo); color: var(--ambar); }
+    .status:is([data-s="ligando"], [data-s="desligando"], .enviando) .pilula::before { display: none; }
+    .status:is([data-s="ligando"], [data-s="desligando"], .enviando) .pilula .giro { display: block; }
+    .detalhe { margin: -6px 0 0; color: var(--suave); font-size: 14px; min-height: 20px; }
 
     /* Respeita o "reduzir animações" do celular, a não ser que o usuário peça
        para animar sempre (classe animar-sempre no <html>, opção em Avançado). */
     @media (prefers-reduced-motion: reduce) {
-      html:not(.animar-sempre) :is(.disparo .onda, .disparo .anel svg, .status[data-s="ligando"] .orbita,
-      .status[data-s="ligando"] .anel svg, .sucesso .anel, .sucesso .anel svg, .tremer, .ripple,
-      .status[data-s="desligando"] .orbita, .status[data-s="desligando"] .anel svg, .apagou .anel, .apagou .anel svg,
-      .jaligado .onda, .jaligado .anel, .jaligado .anel svg, #btn-ligar.cutucar) { animation: none; }
+      html:not(.animar-sempre) :is(.anel, .anel svg, .onda, .orbita, .tremer) { animation: none !important; }
     }
     .opcao { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: var(--texto); }
     .opcao input { width: 20px; height: 20px; margin: 1px 0 0; flex: none; accent-color: var(--primaria); }
-    .estado { font-size: 26px; font-weight: 650; margin: 0; letter-spacing: -.01em; }
-    .detalhe { margin: -8px 0 0; color: var(--suave); font-size: 14px; min-height: 20px; }
 
     button {
       font: inherit; border: 0; border-radius: 14px; cursor: pointer; width: 100%;
       padding: 15px 18px; font-weight: 600; touch-action: manipulation;
     }
     button:disabled { cursor: default; }
-    .principal {
-      background: var(--primaria); color: var(--primaria-texto); font-size: 17px;
-      position: relative; overflow: hidden; transition: transform .12s, background .3s, color .3s;
-      display: flex; align-items: center; justify-content: center; gap: 10px;
-    }
-    .principal[aria-disabled="true"] { background: var(--cinza-fundo); color: var(--suave); cursor: default; }
-    .principal.ja-ligado[aria-disabled="true"] { background: var(--verde-fundo); color: var(--verde); cursor: pointer; }
-    .btn-desligar {
-      background: transparent; color: var(--vermelho); border: 1.5px solid var(--vermelho);
-      padding: 12px 18px; margin-top: -4px;
-    }
-    .btn-desligar:disabled { opacity: .5; }
-    .btn-desligar:not(:disabled):active { background: var(--vermelho-fundo); }
-    .principal[aria-disabled="false"]:active { transform: scale(.97); }
-    /* Onda de toque que nasce no ponto onde o dedo encostou */
-    .ripple {
-      position: absolute; border-radius: 50%; background: rgba(255, 255, 255, .45);
-      transform: scale(0); pointer-events: none; animation: ripple .65s ease-out forwards;
-    }
-    @keyframes ripple { to { transform: scale(2.6); opacity: 0; } }
-    /* Rodinha de "enviando" dentro do botão */
+    .principal { background: var(--primaria); color: var(--primaria-texto); font-size: 17px; }
+    .principal:active { transform: scale(.98); }
+    /* Rodinha de "enviando / ligando / desligando" */
     .giro {
       width: 16px; height: 16px; border-radius: 50%; border: 2px solid currentColor;
       border-right-color: transparent; animation: giro .7s linear infinite; flex: none;
@@ -206,17 +203,28 @@
     <!-- Tela principal -->
     <section id="tela-principal" hidden>
       <div class="cartao status" id="status" data-s="desconhecido">
-        <div class="anel" aria-hidden="true">
-          <span class="onda"></span><span class="onda"></span><span class="onda"></span>
-          <span class="orbita"></span>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
-            <path d="M12 3v8"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/>
-          </svg>
+        <div class="botoes">
+          <div class="acao">
+            <button class="anel anel-ligar" id="btn-ligar" aria-label="Ligar servidor" aria-disabled="true">
+              <span class="onda"></span><span class="onda"></span><span class="onda"></span><span class="orbita"></span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                <path d="M12 3v8"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/>
+              </svg>
+            </button>
+            <span class="legenda">Ligar</span>
+          </div>
+          <div class="acao">
+            <button class="anel anel-desligar" id="btn-desligar" aria-label="Desligar servidor" aria-disabled="true">
+              <span class="onda"></span><span class="onda"></span><span class="onda"></span><span class="orbita"></span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                <path d="M12 3v8"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/>
+              </svg>
+            </button>
+            <span class="legenda">Desligar</span>
+          </div>
         </div>
-        <p class="estado" id="estado">Aguardando…</p>
+        <div class="pilula" role="status"><span class="giro" aria-hidden="true"></span><span id="estado">Aguardando…</span></div>
         <p class="detalhe" id="detalhe"></p>
-        <button class="principal" id="btn-ligar" aria-disabled="true"><span class="rotulo">Ligar servidor</span></button>
-        <button class="btn-desligar" id="btn-desligar" hidden>Desligar servidor</button>
       </div>
     </section>
 
@@ -241,7 +249,7 @@
         <p class="aviso">Use só se o app errar o estado (liga se estiver desligado, desliga se estiver ligado).</p>
         <button class="secundario" id="btn-link">Copiar link de configuração</button>
         <button class="secundario" id="btn-config">Alterar configuração</button>
-        <p class="aviso" style="text-align:center" id="diag">Versão 6</p>
+        <p class="aviso" style="text-align:center" id="diag">Versão 7</p>
       </div>
     </details>
 
