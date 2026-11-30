@@ -286,6 +286,7 @@
   // ------------------------------------------------------------ eventos ---
   // Só mexe no botão quando o texto muda: assim a rodinha não "pula" a cada segundo.
   let botaoAtual = '';
+  let botaoHabilitado = false;
   function definirBotao(texto, girando, habilitar) {
     const chave = texto + '|' + girando;
     if (chave !== botaoAtual) {
@@ -302,12 +303,15 @@
       rotulo.textContent = texto;
       el.btnLigar.append(rotulo);
     }
-    el.btnLigar.disabled = !habilitar;
+    // Não usa "disabled": botão desabilitado não recebe toque, e aí não dá
+    // para explicar por que ele está travado. Usa aria-disabled no lugar.
+    botaoHabilitado = habilitar;
+    el.btnLigar.setAttribute('aria-disabled', habilitar ? 'false' : 'true');
   }
 
   // Onda de toque saindo do ponto onde o dedo encostou.
   el.btnLigar.addEventListener('pointerdown', (ev) => {
-    if (el.btnLigar.disabled) return;
+    if (!botaoHabilitado) return;
     const caixa = el.btnLigar.getBoundingClientRect();
     const tamanho = Math.max(caixa.width, caixa.height);
     const onda = document.createElement('span');
@@ -318,7 +322,13 @@
     el.btnLigar.append(onda);
     setTimeout(() => onda.remove(), 700);
   });
-  el.btnLigar.addEventListener('click', () => enviar('ligar'));
+  el.btnLigar.addEventListener('click', () => {
+    if (botaoHabilitado) { enviar('ligar'); return; }
+    // Botão travado: treme e diz o motivo (o próprio texto do botão).
+    animarFalha();
+    const motivo = el.btnLigar.textContent.trim();
+    mostrar(motivo === 'Servidor já está ligado' ? 'O servidor já está ligado: não precisa apertar.' : motivo);
+  });
   el.btnStatus.addEventListener('click', () => enviar('status'));
   el.btnForcar.addEventListener('click', () => {
     const ligado = s.estado && s.estado.servidor === 'ligado';

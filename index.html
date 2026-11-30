@@ -108,8 +108,8 @@
       position: relative; overflow: hidden; transition: transform .12s, background .3s, color .3s;
       display: flex; align-items: center; justify-content: center; gap: 10px;
     }
-    .principal:disabled { background: var(--cinza-fundo); color: var(--suave); }
-    .principal:not(:disabled):active { transform: scale(.97); }
+    .principal[aria-disabled="true"] { background: var(--cinza-fundo); color: var(--suave); cursor: default; }
+    .principal[aria-disabled="false"]:active { transform: scale(.97); }
     /* Onda de toque que nasce no ponto onde o dedo encostou */
     .ripple {
       position: absolute; border-radius: 50%; background: rgba(255, 255, 255, .45);
@@ -180,7 +180,7 @@
         </div>
         <p class="estado" id="estado">Aguardando…</p>
         <p class="detalhe" id="detalhe"></p>
-        <button class="principal" id="btn-ligar" disabled><span class="rotulo">Ligar servidor</span></button>
+        <button class="principal" id="btn-ligar" aria-disabled="true"><span class="rotulo">Ligar servidor</span></button>
       </div>
     </section>
 
@@ -198,6 +198,7 @@
         <p class="aviso">Use só se o app errar o estado. Se o servidor estiver ligado, um toque no botão faz ele <strong>desligar</strong>.</p>
         <button class="secundario" id="btn-link">Copiar link de configuração</button>
         <button class="secundario" id="btn-config">Alterar configuração</button>
+        <p class="aviso" style="text-align:center">Versão 3</p>
       </div>
     </details>
 
