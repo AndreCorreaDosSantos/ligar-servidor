@@ -91,10 +91,14 @@
     .tremer { animation: tremer .45s ease-in-out; }
     @keyframes tremer { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
 
+    /* Respeita o "reduzir animações" do celular, a não ser que o usuário peça
+       para animar sempre (classe animar-sempre no <html>, opção em Avançado). */
     @media (prefers-reduced-motion: reduce) {
-      .disparo .onda, .disparo .anel svg, .status[data-s="ligando"] .orbita,
-      .status[data-s="ligando"] .anel svg, .sucesso .anel, .sucesso .anel svg, .tremer, .ripple { animation: none; }
+      html:not(.animar-sempre) :is(.disparo .onda, .disparo .anel svg, .status[data-s="ligando"] .orbita,
+      .status[data-s="ligando"] .anel svg, .sucesso .anel, .sucesso .anel svg, .tremer, .ripple) { animation: none; }
     }
+    .opcao { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: var(--texto); }
+    .opcao input { width: 20px; height: 20px; margin: 1px 0 0; flex: none; accent-color: var(--primaria); }
     .estado { font-size: 26px; font-weight: 650; margin: 0; letter-spacing: -.01em; }
     .detalhe { margin: -8px 0 0; color: var(--suave); font-size: 14px; min-height: 20px; }
 
@@ -193,12 +197,17 @@
     <details class="cartao" id="avancado" hidden>
       <summary>Avançado</summary>
       <div class="grupo">
+        <button class="secundario" id="btn-testar">Testar animação (não envia nada)</button>
+        <label class="opcao" id="opt-animar-linha" hidden>
+          <input type="checkbox" id="opt-animar">
+          <span>Mostrar animações mesmo com “reduzir/remover animações” ligado no celular</span>
+        </label>
         <button class="secundario" id="btn-status">Atualizar status agora</button>
         <button class="perigo" id="btn-forcar">Apertar o botão power mesmo assim</button>
         <p class="aviso">Use só se o app errar o estado. Se o servidor estiver ligado, um toque no botão faz ele <strong>desligar</strong>.</p>
         <button class="secundario" id="btn-link">Copiar link de configuração</button>
         <button class="secundario" id="btn-config">Alterar configuração</button>
-        <p class="aviso" style="text-align:center">Versão 3</p>
+        <p class="aviso" style="text-align:center" id="diag">Versão 4</p>
       </div>
     </details>
 

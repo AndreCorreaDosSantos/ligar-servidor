@@ -4,7 +4,7 @@
  * Estratégia "rede primeiro": com internet, sempre pega a versão atual do site
  * (revalidando com o servidor, sem confiar no cache HTTP de 10 min do GitHub
  * Pages); sem internet, usa a cópia guardada. */
-const VERSAO = 'ligar-servidor-v3';
+const VERSAO = 'ligar-servidor-v4';
 const ARQUIVOS = [
   './', 'index.html', 'app.js', 'mqtt-mini.js', 'manifest.webmanifest',
   'icones/icone.svg', 'icones/icone-192.png', 'icones/icone-512.png', 'icones/apple-touch-icon.png',

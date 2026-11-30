@@ -3,6 +3,7 @@
   'use strict';
 
   const CHAVE_CFG = 'ligar-servidor:cfg';
+  const VERSAO_APP = 4;
   const $ = (id) => document.getElementById(id);
 
   const el = {
@@ -11,6 +12,7 @@
     status: $('status'), estado: $('estado'), detalhe: $('detalhe'), btnLigar: $('btn-ligar'),
     iEsp: $('i-esp'), iRssi: $('i-rssi'), iVisto: $('i-visto'), registro: $('registro'),
     btnStatus: $('btn-status'), btnForcar: $('btn-forcar'), btnLink: $('btn-link'),
+    btnTestar: $('btn-testar'), diag: $('diag'), optAnimar: $('opt-animar'), optAnimarLinha: $('opt-animar-linha'),
     btnConfig: $('btn-config'), form: $('form-config'), btnCancelar: $('btn-cancelar'),
     toast: $('toast'),
   };
@@ -117,6 +119,31 @@
   const vibrar = (padrao) => { try { navigator.vibrate && navigator.vibrate(padrao); } catch (_) { /* nada */ } };
   function animarDisparo() { animar(el.status, 'disparo', 1700); vibrar(35); }
   function animarFalha() { animar(el.status, 'tremer', 500); vibrar([30, 60, 30]); }
+  // ------------------------------------------- teste de animação (demo) ---
+  let demo = null;
+  function testarAnimacao() {
+    if (demo) return;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    const passo = (estado, botao) => { demo = { estado, botao }; render(); };
+    passo('desligado', 'Ligar servidor');
+    setTimeout(() => { passo('desligado', 'Enviando…'); animarDisparo(); }, 500);
+    setTimeout(() => passo('ligando', 'Ligando…'), 1700);
+    setTimeout(() => { passo('ligado', 'Servidor já está ligado'); ultimaComemoracao = 0; animarSucesso(); }, 5200);
+    setTimeout(() => { demo = null; botaoAtual = ''; render(); }, 7600);
+  }
+
+  // Diagnóstico + opção de animar mesmo com "reduzir animações" do celular.
+  const CHAVE_ANIMAR = 'ligar-servidor:animar-sempre';
+  const movimentoReduzido = window.matchMedia('(prefers-reduced-motion: reduce)');
+  function aplicarPreferenciaAnimacao() {
+    const sempre = localStorage.getItem(CHAVE_ANIMAR) === '1';
+    document.documentElement.classList.toggle('animar-sempre', sempre);
+    el.optAnimar.checked = sempre;
+    el.optAnimarLinha.hidden = !movimentoReduzido.matches;
+    el.diag.textContent = 'Versão ' + VERSAO_APP + ' · animações do celular: ' +
+      (movimentoReduzido.matches ? (sempre ? 'reduzidas (o app anima mesmo assim)' : 'REDUZIDAS — o app não anima') : 'normais');
+  }
+
   let ultimaComemoracao = 0;
   function animarSucesso() {
     if (Date.now() - ultimaComemoracao < 5000) return;   // estado + resposta chegam juntos
@@ -234,12 +261,20 @@
       estadoTxt = { ligado: 'Ligado', desligado: 'Desligado', ligando: 'Ligando…' }[servidor] || 'Desconhecido';
       if (s.estado.desde > 1700000000) detalheTxt = 'desde ' + hora(s.estado.desde);
     }
+    if (demo) {
+      // "Testar animação": só desenha, não manda nada para o ESP32.
+      visual = demo.estado;
+      estadoTxt = { desligado: 'Desligado', ligando: 'Ligando…', ligado: 'Ligado' }[demo.estado];
+      detalheTxt = 'Teste de animação: nenhum comando foi enviado';
+    }
     el.status.dataset.s = visual;
     el.estado.textContent = estadoTxt;
     el.detalhe.textContent = detalheTxt;
 
     let btnTxt = 'Ligar servidor', habilitar = false;
-    if (s.broker !== 'ok') btnTxt = 'Sem conexão com o broker';
+    if (demo) {
+      definirBotao(demo.botao, demo.estado === 'ligando' || demo.botao === 'Enviando…', false);
+    } else if (s.broker !== 'ok') btnTxt = 'Sem conexão com o broker';
     else if (!espOnline) btnTxt = 'ESP32 offline';
     else if (s.estado && s.estado.pino_ok === false) btnTxt = 'Pino do botão não configurado';
     else if (esperando) btnTxt = 'Enviando…';
@@ -247,7 +282,7 @@
     else if (servidor === 'ligando') btnTxt = 'Ligando…';
     else if (espera > 0) btnTxt = 'Aguarde ' + espera + ' s';
     else habilitar = true;
-    definirBotao(btnTxt, esperando || servidor === 'ligando', habilitar);
+    if (!demo) definirBotao(btnTxt, esperando || servidor === 'ligando', habilitar);
 
     const podeComandar = s.broker === 'ok' && espOnline && !esperando;
     el.btnStatus.disabled = !podeComandar;
@@ -330,6 +365,12 @@
     mostrar(motivo === 'Servidor já está ligado' ? 'O servidor já está ligado: não precisa apertar.' : motivo);
   });
   el.btnStatus.addEventListener('click', () => enviar('status'));
+  el.btnTestar.addEventListener('click', testarAnimacao);
+  el.optAnimar.addEventListener('change', () => {
+    localStorage.setItem(CHAVE_ANIMAR, el.optAnimar.checked ? '1' : '0');
+    aplicarPreferenciaAnimacao();
+  });
+  if (movimentoReduzido.addEventListener) movimentoReduzido.addEventListener('change', aplicarPreferenciaAnimacao);
   el.btnForcar.addEventListener('click', () => {
     const ligado = s.estado && s.estado.servidor === 'ligado';
     const aviso = ligado
@@ -390,6 +431,7 @@
     navigator.serviceWorker.register('sw.js').catch(() => { /* funciona sem offline */ });
   }
 
+  aplicarPreferenciaAnimacao();
   cfg = carregarCfg();
   if (cfg) conectar(); else abrirConfig(false);
   render();
