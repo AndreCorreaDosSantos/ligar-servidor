@@ -1,6 +1,6 @@
 /* Service worker: guarda o app no aparelho para ele abrir mesmo sem rede
  * até o site (o broker é acessado direto, por WebSocket, e não passa aqui). */
-const VERSAO = 'ligar-servidor-v1';
+const VERSAO = 'ligar-servidor-v2';
 const ARQUIVOS = [
   './', 'index.html', 'app.js', 'mqtt-mini.js', 'manifest.webmanifest',
   'icones/icone.svg', 'icones/icone-192.png', 'icones/icone-512.png', 'icones/apple-touch-icon.png',

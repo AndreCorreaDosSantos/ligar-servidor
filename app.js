@@ -105,11 +105,34 @@
     timerReconexao = setTimeout(conectar, espera);
   }
 
+  // ---------------------------------------------------------- animações ---
+  // Reinicia uma animação CSS: tira a classe, força o reflow e põe de novo.
+  function animar(elemento, classe, duracaoMs) {
+    elemento.classList.remove(classe);
+    void elemento.offsetWidth;
+    elemento.classList.add(classe);
+    clearTimeout(elemento['_t_' + classe]);
+    elemento['_t_' + classe] = setTimeout(() => elemento.classList.remove(classe), duracaoMs);
+  }
+  const vibrar = (padrao) => { try { navigator.vibrate && navigator.vibrate(padrao); } catch (_) { /* nada */ } };
+  function animarDisparo() { animar(el.status, 'disparo', 1700); vibrar(35); }
+  function animarFalha() { animar(el.status, 'tremer', 500); vibrar([30, 60, 30]); }
+  let ultimaComemoracao = 0;
+  function animarSucesso() {
+    if (Date.now() - ultimaComemoracao < 5000) return;   // estado + resposta chegam juntos
+    ultimaComemoracao = Date.now();
+    animar(el.status, 'sucesso', 1500);
+    vibrar([60, 50, 120]);
+  }
+  const RESULTADOS_FALHA = ['recusado', 'erro', 'aguarde', 'ja_ligado', 'desconhecido', 'sem_resposta'];
+
   function aoReceber(t, msg) {
     if (t === topico('esp')) {
       s.esp = msg.trim();
     } else if (t === topico('estado')) {
+      const antes = s.estado && s.estado.servidor;
       try { s.estado = JSON.parse(msg); s.recebidoEm = Date.now(); } catch (_) { /* nada */ }
+      if (antes === 'ligando' && s.estado && s.estado.servidor === 'ligado') animarSucesso();
     } else if (t === topico('resposta')) {
       let r;
       try { r = JSON.parse(msg); } catch (_) { return; }
@@ -119,8 +142,10 @@
         clearTimeout(pend.timer);
         s.aguardando.delete(r.id);
         mostrar(r.msg || r.resultado);
+        if (RESULTADOS_FALHA.includes(r.resultado)) animarFalha();
       } else if (!r.id && (r.resultado === 'ligou' || r.resultado === 'sem_resposta')) {
         mostrar(r.msg);
+        if (r.resultado === 'ligou') animarSucesso(); else animarFalha();
       }
       registrar(r.msg || r.resultado);
     }
@@ -135,15 +160,18 @@
       s.aguardando.delete(id);
       mostrar('O ESP32 não respondeu. Ele está ligado e no Wi-Fi?');
       registrar('Sem resposta do ESP32 (' + acao + ')');
+      animarFalha();
       render();
     }, 15000);
     s.aguardando.set(id, { acao, timer });
+    if (acao === 'ligar' || acao === 'forcar') animarDisparo();
     render();
     cliente.publicar(topico('cmd'), JSON.stringify(cmd), { qos: 1, reter: false })
       .catch((erro) => {
         clearTimeout(timer);
         s.aguardando.delete(id);
         mostrar('Falha ao enviar: ' + erro.message);
+        animarFalha();
         render();
       });
   }
@@ -219,8 +247,7 @@
     else if (servidor === 'ligando') btnTxt = 'Ligando…';
     else if (espera > 0) btnTxt = 'Aguarde ' + espera + ' s';
     else habilitar = true;
-    el.btnLigar.textContent = btnTxt;
-    el.btnLigar.disabled = !habilitar;
+    definirBotao(btnTxt, esperando || servidor === 'ligando', habilitar);
 
     const podeComandar = s.broker === 'ok' && espOnline && !esperando;
     el.btnStatus.disabled = !podeComandar;
@@ -257,6 +284,40 @@
   }
 
   // ------------------------------------------------------------ eventos ---
+  // Só mexe no botão quando o texto muda: assim a rodinha não "pula" a cada segundo.
+  let botaoAtual = '';
+  function definirBotao(texto, girando, habilitar) {
+    const chave = texto + '|' + girando;
+    if (chave !== botaoAtual) {
+      botaoAtual = chave;
+      el.btnLigar.querySelectorAll('.giro, .rotulo').forEach((n) => n.remove());
+      if (girando) {
+        const g = document.createElement('span');
+        g.className = 'giro';
+        g.setAttribute('aria-hidden', 'true');
+        el.btnLigar.append(g);
+      }
+      const rotulo = document.createElement('span');
+      rotulo.className = 'rotulo';
+      rotulo.textContent = texto;
+      el.btnLigar.append(rotulo);
+    }
+    el.btnLigar.disabled = !habilitar;
+  }
+
+  // Onda de toque saindo do ponto onde o dedo encostou.
+  el.btnLigar.addEventListener('pointerdown', (ev) => {
+    if (el.btnLigar.disabled) return;
+    const caixa = el.btnLigar.getBoundingClientRect();
+    const tamanho = Math.max(caixa.width, caixa.height);
+    const onda = document.createElement('span');
+    onda.className = 'ripple';
+    onda.style.width = onda.style.height = tamanho + 'px';
+    onda.style.left = (ev.clientX - caixa.left - tamanho / 2) + 'px';
+    onda.style.top = (ev.clientY - caixa.top - tamanho / 2) + 'px';
+    el.btnLigar.append(onda);
+    setTimeout(() => onda.remove(), 700);
+  });
   el.btnLigar.addEventListener('click', () => enviar('ligar'));
   el.btnStatus.addEventListener('click', () => enviar('status'));
   el.btnForcar.addEventListener('click', () => {
@@ -310,6 +371,12 @@
   setInterval(render, 1000);
 
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    // Quando sai versão nova do app, recarrega uma vez para já usar ela.
+    const tinhaVersao = !!navigator.serviceWorker.controller;
+    let recarregou = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (tinhaVersao && !recarregou) { recarregou = true; location.reload(); }
+    });
     navigator.serviceWorker.register('sw.js').catch(() => { /* funciona sem offline */ });
   }
 

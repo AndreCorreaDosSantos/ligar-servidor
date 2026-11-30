@@ -49,12 +49,52 @@
     .anel {
       width: 112px; height: 112px; border-radius: 50%; display: grid; place-items: center;
       background: var(--cinza-fundo); color: var(--cinza); transition: background .3s, color .3s;
+      position: relative;
     }
-    .anel svg { width: 52px; height: 52px; }
+    .anel svg { width: 52px; height: 52px; position: relative; z-index: 1; }
     .status[data-s="ligado"] .anel { background: var(--verde-fundo); color: var(--verde); }
-    .status[data-s="ligando"] .anel { background: var(--ambar-fundo); color: var(--ambar); animation: pulso 1.4s ease-in-out infinite; }
-    @keyframes pulso { 50% { transform: scale(.94); opacity: .75; } }
-    @media (prefers-reduced-motion: reduce) { .status[data-s="ligando"] .anel { animation: none; } }
+    .status[data-s="ligando"] .anel { background: var(--ambar-fundo); color: var(--ambar); }
+
+    /* Ondas que saem do anel quando o botão é tocado */
+    .onda {
+      position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--primaria);
+      opacity: 0; pointer-events: none;
+    }
+    .disparo .onda { animation: onda 1.2s cubic-bezier(.2, .6, .3, 1) forwards; }
+    .disparo .onda:nth-child(2) { animation-delay: .18s; }
+    .disparo .onda:nth-child(3) { animation-delay: .36s; }
+    @keyframes onda { 0% { transform: scale(1); opacity: .75; } 100% { transform: scale(2.1); opacity: 0; } }
+    /* O ícone "afunda" como se fosse apertado */
+    .disparo .anel svg { animation: aperto .5s cubic-bezier(.3, 1.7, .5, 1); }
+    @keyframes aperto { 0% { transform: scale(1); } 30% { transform: scale(.72); } 100% { transform: scale(1); } }
+
+    /* Arco girando em volta enquanto o servidor liga */
+    .orbita {
+      position: absolute; inset: -7px; border-radius: 50%; border: 3px solid transparent;
+      border-top-color: var(--ambar); border-right-color: var(--ambar); opacity: 0; transition: opacity .3s;
+    }
+    .status[data-s="ligando"] .orbita { opacity: 1; animation: giro 1.1s linear infinite; }
+    .status[data-s="ligando"] .anel svg { animation: respira 1.6s ease-in-out infinite; }
+    @keyframes respira { 50% { opacity: .45; transform: scale(.92); } }
+    @keyframes giro { to { transform: rotate(360deg); } }
+
+    /* Brilho verde quando o servidor aparece na rede */
+    .sucesso .anel { animation: brilho 1.4s ease-out; }
+    .sucesso .anel svg { animation: aperto .6s cubic-bezier(.3, 1.7, .5, 1) reverse; }
+    @keyframes brilho {
+      0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, .6); transform: scale(1); }
+      25% { transform: scale(1.08); }
+      100% { box-shadow: 0 0 0 34px rgba(34, 197, 94, 0); transform: scale(1); }
+    }
+
+    /* Tremidinha quando o comando é recusado ou não tem resposta */
+    .tremer { animation: tremer .45s ease-in-out; }
+    @keyframes tremer { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+
+    @media (prefers-reduced-motion: reduce) {
+      .disparo .onda, .disparo .anel svg, .status[data-s="ligando"] .orbita,
+      .status[data-s="ligando"] .anel svg, .sucesso .anel, .sucesso .anel svg, .tremer, .ripple { animation: none; }
+    }
     .estado { font-size: 26px; font-weight: 650; margin: 0; letter-spacing: -.01em; }
     .detalhe { margin: -8px 0 0; color: var(--suave); font-size: 14px; min-height: 20px; }
 
@@ -63,9 +103,24 @@
       padding: 15px 18px; font-weight: 600; touch-action: manipulation;
     }
     button:disabled { cursor: default; }
-    .principal { background: var(--primaria); color: var(--primaria-texto); font-size: 17px; }
+    .principal {
+      background: var(--primaria); color: var(--primaria-texto); font-size: 17px;
+      position: relative; overflow: hidden; transition: transform .12s, background .3s, color .3s;
+      display: flex; align-items: center; justify-content: center; gap: 10px;
+    }
     .principal:disabled { background: var(--cinza-fundo); color: var(--suave); }
-    .principal:not(:disabled):active { transform: scale(.985); }
+    .principal:not(:disabled):active { transform: scale(.97); }
+    /* Onda de toque que nasce no ponto onde o dedo encostou */
+    .ripple {
+      position: absolute; border-radius: 50%; background: rgba(255, 255, 255, .45);
+      transform: scale(0); pointer-events: none; animation: ripple .65s ease-out forwards;
+    }
+    @keyframes ripple { to { transform: scale(2.6); opacity: 0; } }
+    /* Rodinha de "enviando" dentro do botão */
+    .giro {
+      width: 16px; height: 16px; border-radius: 50%; border: 2px solid currentColor;
+      border-right-color: transparent; animation: giro .7s linear infinite; flex: none;
+    }
     .secundario { background: var(--cinza-fundo); color: var(--texto); }
     .perigo { background: var(--vermelho-fundo); color: var(--vermelho); }
 
@@ -117,13 +172,15 @@
     <section id="tela-principal" hidden>
       <div class="cartao status" id="status" data-s="desconhecido">
         <div class="anel" aria-hidden="true">
+          <span class="onda"></span><span class="onda"></span><span class="onda"></span>
+          <span class="orbita"></span>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
             <path d="M12 3v8"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/>
           </svg>
         </div>
         <p class="estado" id="estado">Aguardando…</p>
         <p class="detalhe" id="detalhe"></p>
-        <button class="principal" id="btn-ligar" disabled>Ligar servidor</button>
+        <button class="principal" id="btn-ligar" disabled><span class="rotulo">Ligar servidor</span></button>
       </div>
     </section>
 
