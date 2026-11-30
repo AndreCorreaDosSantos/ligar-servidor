@@ -60,9 +60,17 @@
       position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--cor-onda, var(--primaria));
       opacity: 0; pointer-events: none;
     }
-    .disparo .onda { animation: onda 1.2s cubic-bezier(.2, .6, .3, 1) forwards; }
-    .disparo .onda:nth-child(2) { animation-delay: .18s; }
-    .disparo .onda:nth-child(3) { animation-delay: .36s; }
+    .disparo .onda, .jaligado .onda { animation: onda 1.2s cubic-bezier(.2, .6, .3, 1) forwards; }
+    .disparo .onda:nth-child(2), .jaligado .onda:nth-child(2) { animation-delay: .18s; }
+    .disparo .onda:nth-child(3), .jaligado .onda:nth-child(3) { animation-delay: .36s; }
+    /* "Já está ligado": ondas verdes, ícone batendo como coração e brilho verde */
+    .jaligado .onda { border-color: var(--verde); }
+    .jaligado .anel { animation: brilho 1.4s ease-out; }
+    .jaligado .anel svg { animation: batida .9s ease-in-out; }
+    @keyframes batida {
+      0% { transform: scale(1); } 18% { transform: scale(1.28); } 36% { transform: scale(.94); }
+      54% { transform: scale(1.14); } 100% { transform: scale(1); }
+    }
     @keyframes onda { 0% { transform: scale(1); opacity: .75; } 100% { transform: scale(2.1); opacity: 0; } }
     /* O ícone "afunda" como se fosse apertado */
     .disparo .anel svg { animation: aperto .5s cubic-bezier(.3, 1.7, .5, 1); }
@@ -102,6 +110,7 @@
 
     /* Tremidinha quando o comando é recusado ou não tem resposta */
     .tremer { animation: tremer .45s ease-in-out; }
+    #btn-ligar.cutucar { animation: tremer .45s ease-in-out; }
     @keyframes tremer { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
 
     /* Respeita o "reduzir animações" do celular, a não ser que o usuário peça
@@ -109,7 +118,8 @@
     @media (prefers-reduced-motion: reduce) {
       html:not(.animar-sempre) :is(.disparo .onda, .disparo .anel svg, .status[data-s="ligando"] .orbita,
       .status[data-s="ligando"] .anel svg, .sucesso .anel, .sucesso .anel svg, .tremer, .ripple,
-      .status[data-s="desligando"] .orbita, .status[data-s="desligando"] .anel svg, .apagou .anel, .apagou .anel svg) { animation: none; }
+      .status[data-s="desligando"] .orbita, .status[data-s="desligando"] .anel svg, .apagou .anel, .apagou .anel svg,
+      .jaligado .onda, .jaligado .anel, .jaligado .anel svg, #btn-ligar.cutucar) { animation: none; }
     }
     .opcao { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: var(--texto); }
     .opcao input { width: 20px; height: 20px; margin: 1px 0 0; flex: none; accent-color: var(--primaria); }
@@ -126,8 +136,14 @@
       position: relative; overflow: hidden; transition: transform .12s, background .3s, color .3s;
       display: flex; align-items: center; justify-content: center; gap: 10px;
     }
-    .principal.desligar { background: #dc2626; color: #fff; }
     .principal[aria-disabled="true"] { background: var(--cinza-fundo); color: var(--suave); cursor: default; }
+    .principal.ja-ligado[aria-disabled="true"] { background: var(--verde-fundo); color: var(--verde); cursor: pointer; }
+    .btn-desligar {
+      background: transparent; color: var(--vermelho); border: 1.5px solid var(--vermelho);
+      padding: 12px 18px; margin-top: -4px;
+    }
+    .btn-desligar:disabled { opacity: .5; }
+    .btn-desligar:not(:disabled):active { background: var(--vermelho-fundo); }
     .principal[aria-disabled="false"]:active { transform: scale(.97); }
     /* Onda de toque que nasce no ponto onde o dedo encostou */
     .ripple {
@@ -200,6 +216,7 @@
         <p class="estado" id="estado">Aguardando…</p>
         <p class="detalhe" id="detalhe"></p>
         <button class="principal" id="btn-ligar" aria-disabled="true"><span class="rotulo">Ligar servidor</span></button>
+        <button class="btn-desligar" id="btn-desligar" hidden>Desligar servidor</button>
       </div>
     </section>
 
@@ -224,7 +241,7 @@
         <p class="aviso">Use só se o app errar o estado (liga se estiver desligado, desliga se estiver ligado).</p>
         <button class="secundario" id="btn-link">Copiar link de configuração</button>
         <button class="secundario" id="btn-config">Alterar configuração</button>
-        <p class="aviso" style="text-align:center" id="diag">Versão 5</p>
+        <p class="aviso" style="text-align:center" id="diag">Versão 6</p>
       </div>
     </details>
 
