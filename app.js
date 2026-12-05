@@ -3,7 +3,7 @@
   'use strict';
 
   const CHAVE_CFG = 'ligar-servidor:cfg';
-  const VERSAO_APP = 8;
+  const VERSAO_APP = 9;
   const NOMES_ESTADO = { ligado: 'Servidor ligado', desligado: 'Servidor desligado', ligando: 'Ligando…', desligando: 'Desligando…' };
   const $ = (id) => document.getElementById(id);
 
@@ -13,7 +13,7 @@
     status: $('status'), estado: $('estado'), detalhe: $('detalhe'), btnLigar: $('btn-ligar'),
     iEsp: $('i-esp'), iRssi: $('i-rssi'), iVisto: $('i-visto'), iSrv: $('i-srv'), registro: $('registro'),
     btnStatus: $('btn-status'), btnForcar: $('btn-forcar'), btnLink: $('btn-link'),
-    btnTestar: $('btn-testar'), btnForcarDesligar: $('btn-forcar-desligar'), btnDesligar: $('btn-desligar'), diag: $('diag'), optAnimar: $('opt-animar'), optAnimarLinha: $('opt-animar-linha'),
+    btnTestar: $('btn-testar'), btnProcurar: $('btn-procurar'), btnForcarDesligar: $('btn-forcar-desligar'), btnDesligar: $('btn-desligar'), diag: $('diag'), optAnimar: $('opt-animar'), optAnimarLinha: $('opt-animar-linha'),
     btnConfig: $('btn-config'), form: $('form-config'), btnCancelar: $('btn-cancelar'),
     toast: $('toast'),
   };
@@ -314,6 +314,7 @@
 
     const podeComandar = s.broker === 'ok' && espOnline && !esperando;
     el.btnStatus.disabled = !podeComandar;
+    el.btnProcurar.disabled = !podeComandar;
     el.btnForcar.disabled = !podeComandar || espera > 0;
     el.btnForcarDesligar.disabled = !podeComandar;
 
@@ -369,6 +370,8 @@
     mostrar(motivoDesligar);
   });
   el.btnStatus.addEventListener('click', () => enviar('status'));
+  // Varredura completa da rede na hora (o ESP32 só olha a rede, não mexe no relé).
+  el.btnProcurar.addEventListener('click', () => enviar('procurar'));
   el.btnTestar.addEventListener('click', testarAnimacao);
   el.optAnimar.addEventListener('change', () => {
     localStorage.setItem(CHAVE_ANIMAR, el.optAnimar.checked ? '1' : '0');
