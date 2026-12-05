@@ -3,7 +3,7 @@
   'use strict';
 
   const CHAVE_CFG = 'ligar-servidor:cfg';
-  const VERSAO_APP = 7;
+  const VERSAO_APP = 8;
   const NOMES_ESTADO = { ligado: 'Servidor ligado', desligado: 'Servidor desligado', ligando: 'Ligando…', desligando: 'Desligando…' };
   const $ = (id) => document.getElementById(id);
 
@@ -11,7 +11,7 @@
     chip: $('chip-broker'), principal: $('tela-principal'), info: $('info'),
     avancado: $('avancado'), atividade: $('atividade'), telaConfig: $('tela-config'),
     status: $('status'), estado: $('estado'), detalhe: $('detalhe'), btnLigar: $('btn-ligar'),
-    iEsp: $('i-esp'), iRssi: $('i-rssi'), iVisto: $('i-visto'), registro: $('registro'),
+    iEsp: $('i-esp'), iRssi: $('i-rssi'), iVisto: $('i-visto'), iSrv: $('i-srv'), registro: $('registro'),
     btnStatus: $('btn-status'), btnForcar: $('btn-forcar'), btnLink: $('btn-link'),
     btnTestar: $('btn-testar'), btnForcarDesligar: $('btn-forcar-desligar'), btnDesligar: $('btn-desligar'), diag: $('diag'), optAnimar: $('opt-animar'), optAnimarLinha: $('opt-animar-linha'),
     btnConfig: $('btn-config'), form: $('form-config'), btnCancelar: $('btn-cancelar'),
@@ -176,7 +176,12 @@
       try { r = JSON.parse(msg); } catch (_) { return; }
       if (r.servidor && s.estado) s.estado.servidor = r.servidor;
       const pend = r.id && s.aguardando.get(r.id);
-      if (pend) {
+      if (pend && r.resultado === 'verificando') {
+        // O ESP32 está varrendo a rede atrás do servidor: espera mais (até 45 s).
+        clearTimeout(pend.timer);
+        pend.timer = setTimeout(() => semResposta(r.id, pend.acao), 45000);
+        mostrar(r.msg || 'Procurando o servidor na rede…');
+      } else if (pend) {
         clearTimeout(pend.timer);
         s.aguardando.delete(r.id);
         mostrar(r.msg || r.resultado);
@@ -192,17 +197,19 @@
     render();
   }
 
+  function semResposta(id, acao) {
+    s.aguardando.delete(id);
+    mostrar('O ESP32 não respondeu. Ele está ligado e no Wi-Fi?');
+    registrar('Sem resposta do ESP32 (' + acao + ')');
+    animarFalha();
+    render();
+  }
+
   function enviar(acao) {
     if (!cliente || s.broker !== 'ok') { mostrar('Sem conexão com o broker.'); return; }
     const id = Math.random().toString(36).slice(2, 10);
     const cmd = { acao, id, ts: Math.floor(Date.now() / 1000), origem: 'app' };
-    const timer = setTimeout(() => {
-      s.aguardando.delete(id);
-      mostrar('O ESP32 não respondeu. Ele está ligado e no Wi-Fi?');
-      registrar('Sem resposta do ESP32 (' + acao + ')');
-      animarFalha();
-      render();
-    }, 15000);
+    const timer = setTimeout(() => semResposta(id, acao), 15000);
     s.aguardando.set(id, { acao, timer });
     if (acao === 'ligar' || acao === 'forcar') animarDisparo('ligar');
     if (acao === 'desligar' || acao === 'forcar_desligar') animarDisparo('desligar');
@@ -314,6 +321,7 @@
       (s.estado && s.estado.fw ? ' · v' + s.estado.fw : '');
     el.iRssi.textContent = s.estado && s.estado.rssi ? s.estado.rssi + ' dBm (' + qualidade(s.estado.rssi) + ')' : '—';
     el.iVisto.textContent = s.estado ? tempoRelativo(idade) : '—';
+    el.iSrv.textContent = s.estado && s.estado.srv_ip ? s.estado.srv_ip : '—';
   }
   function qualidade(rssi) {
     if (rssi >= -60) return 'ótimo';
